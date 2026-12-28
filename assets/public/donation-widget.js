@@ -2,12 +2,10 @@
  * Web Component <wppa-donation-widget> — Paywall per attachment protetti.
  *
  * Stati:
- *   A — paywall (default): anteprima sfocata + CTA donazione + link free-view
- *   B — inserimento codice: form input + link per richiedere nuovo codice
- *   C — immagine sbloccata: img HD + pulsante download
- *   D — visualizzazione gratuita: img HD + banner "stai usando la visione gratuita"
+ *   A — paywall (default): copertina o anteprima, donazione e via gratuita
+ *   B — inserimento codice (solo senza visione gratuita, o dal link nell'email)
  *
- * Slice 5 implementa lo Stato A. Gli stati B/C/D arrivano in Slice 6 e 7.
+ * Concesso l'accesso la pagina si ricarica e il server mostra la pagina allegato del tema.
  */
 
 const TEMPLATE = `
@@ -32,9 +30,7 @@ const TEMPLATE = `
 
   /* ── Stato A: paywall ── */
   .state-a { display: block; }
-  .state-b,
-  .state-c,
-  .state-d { display: none; }
+  .state-b { display: none; }
 
   .preview {
     position: relative;
@@ -151,14 +147,39 @@ const TEMPLATE = `
     cursor: not-allowed;
   }
 
+  /* Donazione e via gratuita affiancate: stessa forma, piena la prima e a contorno la seconda. */
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+    justify-content: center;
+  }
+  .btn-free {
+    padding: .65rem 1.5rem;
+    background: #fff;
+    color: var(--wppa-primary);
+    border: 2px solid var(--wppa-primary);
+    border-radius: var(--wppa-radius);
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .btn-free:hover { background: #f0f6fc; }
+
+  /* File non immagine con copertina del contenuto padre: intera, senza sfocatura. */
+  .preview--cover { aspect-ratio: auto; }
+  .preview--cover .preview__img { height: auto; filter: none; transform: none; }
+  .preview--cover .preview__overlay { display: none; }
+
   .divider {
     margin: 1rem 0;
     color: #a7aaad;
     font-size: .85rem;
   }
 
-  .link-unlock,
-  .link-free-view {
+  .state-a .link-unlock { display: block; margin: 1rem auto 0; }
+  .link-unlock {
     background: none;
     border: none;
     color: var(--wppa-primary);
@@ -167,8 +188,7 @@ const TEMPLATE = `
     text-decoration: underline;
     padding: 0;
   }
-  .link-unlock:hover,
-  .link-free-view:hover { color: var(--wppa-primary-hover); }
+  .link-unlock:hover { color: var(--wppa-primary-hover); }
 
   /* ── Stato B: inserimento codice ── */
   .state-b .body { text-align: left; }
@@ -198,34 +218,6 @@ const TEMPLATE = `
     margin-top: .25rem;
   }
 
-  /* ── Stato C/D: immagine sbloccata ── */
-  .unlocked-img {
-    width: 100%;
-    display: block;
-  }
-  .banner-free {
-    background: #ffe8c0;
-    color: #8a6200;
-    padding: .6rem 1rem;
-    font-size: .85rem;
-    text-align: center;
-  }
-  .btn-download {
-    display: inline-flex;
-    align-items: center;
-    gap: .5rem;
-    padding: .55rem 1.25rem;
-    background: #00a32a;
-    color: #fff;
-    border: none;
-    border-radius: var(--wppa-radius);
-    font-size: .95rem;
-    font-weight: 600;
-    cursor: pointer;
-    text-decoration: none;
-    transition: background .15s;
-  }
-  .btn-download:hover { background: #008a20; }
 </style>
 
 <!-- Stato A -->
@@ -244,11 +236,11 @@ const TEMPLATE = `
     <div class="paypal-buttons-container"></div>
     <p class="donation-msg" style="display:none"></p>
     <p class="donation-error" style="display:none"></p>
-    <button class="btn-donate" type="button" disabled>Dona per sbloccare</button>
-    <div class="divider">oppure</div>
+    <div class="actions">
+      <button class="btn-donate" type="button" disabled>Dona per sbloccare</button>
+      <button class="btn-free" type="button" style="display:none">Continua senza donare</button>
+    </div>
     <button class="link-unlock" type="button">Ho già un codice di sblocco</button>
-    <br><br>
-    <button class="link-free-view" type="button" style="display:none">Continua senza donare (visione gratuita)</button>
   </div>
 </div>
 
@@ -267,25 +259,6 @@ const TEMPLATE = `
   </div>
 </div>
 
-<!-- Stato C: sbloccato -->
-<div class="widget state-c" part="widget">
-  <img class="unlocked-img" src="" alt="" />
-  <div class="body">
-    <a class="btn-download" href="#" download>⬇ Scarica immagine HD</a>
-  </div>
-</div>
-
-<!-- Stato D: free view -->
-<div class="widget state-d" part="widget">
-  <div class="banner-free">👁 Stai usando la visione gratuita — supporta l'autore con una donazione!</div>
-  <img class="unlocked-img" src="" alt="" />
-  <div class="body">
-    <a class="btn-download" href="#" download>⬇ Scarica immagine HD</a>
-    <div style="margin-top:.75rem">
-      <button class="btn-donate" type="button">Dona per supportare l'autore</button>
-    </div>
-  </div>
-</div>
 `;
 
 class WppaDonationWidget extends HTMLElement {
@@ -305,6 +278,7 @@ class WppaDonationWidget extends HTMLElement {
 			'nonce',
 			'mime-type',
 			'file-name',
+			'cover',
 		];
 	}
 
@@ -314,13 +288,12 @@ class WppaDonationWidget extends HTMLElement {
 		this.shadowRoot.innerHTML = TEMPLATE;
 		this._state = 'A';
 		this._selectedAmount = null;
-		this._unlockToken = null;
 	}
 
 	connectedCallback() {
 		this._render();
 		this._bindEvents();
-		this._checkCookieOrAutoUnlock();
+		this._checkAutoUnlock();
 	}
 
 	attributeChangedCallback() {
@@ -347,6 +320,7 @@ class WppaDonationWidget extends HTMLElement {
 	get apiRoot()            { return this.getAttribute( 'api-root' ) || ''; }
 	get nonce()              { return this.getAttribute( 'nonce' ) || ''; }
 	get fileName()           { return this.getAttribute( 'file-name' ) || ''; }
+	get cover()              { return this.getAttribute( 'cover' ) || ''; }
 	// Senza attributo (markup vecchio in cache) si assume un'immagine, come prima.
 	get isImage()            {
 		const mime = this.getAttribute( 'mime-type' ) || '';
@@ -364,6 +338,10 @@ class WppaDonationWidget extends HTMLElement {
 		if ( this.isImage ) {
 			img.src = this.thumbnail;
 			img.alt = this.title;
+		} else if ( this.cover ) {
+			img.src = this.cover;
+			img.alt = this.paywallTitle;
+			sr.querySelector( '.preview' ).classList.add( 'preview--cover' );
 		} else {
 			// style e non l'attributo hidden: il CSS imposta display:block.
 			img.style.display = 'none';
@@ -388,6 +366,9 @@ class WppaDonationWidget extends HTMLElement {
 			amountsContainer.appendChild( pill );
 		} );
 
+		// Un solo importo: non lo mostriamo, arriva già compilato su PayPal.
+		amountsContainer.style.display = this.amounts.length === 1 ? 'none' : '';
+
 		// CTA donate — abilitato solo dopo selezione importo.
 		const btnDonate = sr.querySelector( '.state-a .btn-donate' );
 		btnDonate.disabled = true;
@@ -397,9 +378,11 @@ class WppaDonationWidget extends HTMLElement {
 			this._selectAmount( this.amounts[ 0 ], amountsContainer.firstChild );
 		}
 
-		// Link free view.
-		const freeViewBtn = sr.querySelector( '.link-free-view' );
-		freeViewBtn.style.display = this.allowFreeView ? '' : 'none';
+		// Con la via gratuita il codice di sblocco non serve: non c'è nulla di chiuso da riaprire.
+		// Lo stato B resta, perché il link nell'email di donazione passa da lì.
+		sr.querySelector( '.btn-free' ).style.display = this.allowFreeView ? '' : 'none';
+		sr.querySelector( '.state-a .link-unlock' ).style.display = this.allowFreeView ? 'none' : '';
+		btnDonate.textContent = this.allowFreeView ? 'Dona' : 'Dona per sbloccare';
 	}
 
 	/* ── Selezione importo ─────────────────────────────── */
@@ -421,7 +404,7 @@ class WppaDonationWidget extends HTMLElement {
 		sr.querySelector( '.state-a .link-unlock' ).addEventListener( 'click', () => this._goTo( 'B' ) );
 
 		// Stato A → Free view (Stato D) — Slice 7.
-		sr.querySelector( '.link-free-view' ).addEventListener( 'click', () => this._requestFreeView() );
+		sr.querySelector( '.btn-free' ).addEventListener( 'click', () => this._requestFreeView() );
 
 		// Stato A → Donazione — Slice 8/9.
 		sr.querySelector( '.state-a .btn-donate' ).addEventListener( 'click', () => this._startDonation() );
@@ -449,7 +432,7 @@ class WppaDonationWidget extends HTMLElement {
 
 	_goTo( state ) {
 		const sr = this.shadowRoot;
-		[ 'A', 'B', 'C', 'D' ].forEach( ( s ) => {
+		[ 'A', 'B' ].forEach( ( s ) => {
 			sr.querySelector( `.state-${ s.toLowerCase() }` ).style.display = s === state ? 'block' : 'none';
 		} );
 		this._state = state;
@@ -496,8 +479,7 @@ class WppaDonationWidget extends HTMLElement {
 				return;
 			}
 
-			this._unlockToken = data.token;
-			this._showUnlocked( data.token, data.download_token, data.cookie_token );
+			this._showOriginalPage( 'code' );
 		} catch {
 			this._showError( 'Errore di rete. Riprova.' );
 		} finally {
@@ -505,60 +487,22 @@ class WppaDonationWidget extends HTMLElement {
 		}
 	}
 
-	/* ── Mostra immagine sbloccata (Stato C) ───────────── */
+	/* ── Accesso concesso ──────────────────────────────── */
 
-	_showUnlocked( viewToken, downloadToken, cookieToken ) {
-		const sr = this.shadowRoot;
-		const img = sr.querySelector( '.state-c .unlocked-img' );
-		this._showUnlockedImage( img, `${ this.apiRoot }/download/${ viewToken }` );
-
-		const btnDownload = sr.querySelector( '.state-c .btn-download' );
-		btnDownload.href = `${ this.apiRoot }/download/${ downloadToken }`;
-		this._setDownloadLabel( btnDownload );
-
-		if ( cookieToken ) {
-			this._setCookie( `wppa_unlock_${ this.attachmentId }`, cookieToken, 86400 );
-		}
-
-		this._goTo( 'C' );
-		this._dispatchUnlocked( 'code' );
+	// Il server ha già messo il cookie di accesso: ricaricando mostra la pagina allegato del tema.
+	// I parametri wppa_* vanno tolti, altrimenti il link dell'email si riattiverebbe a ogni giro.
+	_showOriginalPage( source ) {
+		this._dispatchUnlocked( source );
+		const url = new URL( window.location.href );
+		[ ...url.searchParams.keys() ]
+			.filter( ( key ) => key.startsWith( 'wppa_' ) )
+			.forEach( ( key ) => url.searchParams.delete( key ) );
+		window.location.replace( url.toString() );
 	}
 
-	/* ── Helper stati C/D: immagine o file generico ──── */
-
-	// I file non immagine non si possono mostrare in <img>: resta solo il pulsante di download.
-	_showUnlockedImage( img, src ) {
-		if ( this.isImage ) {
-			img.src = src;
-			img.alt = this.title;
-		} else {
-			// style e non l'attributo hidden: il CSS imposta display:block.
-			img.style.display = 'none';
-		}
-	}
-
-	_setDownloadLabel( btn ) {
-		if ( ! this.isImage ) {
-			btn.textContent = `⬇ Scarica ${ this.fileName || 'file' }`;
-		}
-	}
-
-	/* ── Free view (Stato D) ───────────────────────────── */
+	/* ── Visione gratuita ───────────────────────────── */
 
 	async _requestFreeView() {
-		// Controlla sessionStorage — evita chiamate REST ridondanti.
-		const storageKey = `wppa_freeview_${ this.attachmentId }`;
-		const cached     = sessionStorage.getItem( storageKey );
-		if ( cached ) {
-			try {
-				const parsed = JSON.parse( cached );
-				this._showFreeView( parsed.token, parsed.download_token );
-				return;
-			} catch {
-				sessionStorage.removeItem( storageKey );
-			}
-		}
-
 		try {
 			const res = await fetch( `${ this.apiRoot }/free-view`, {
 				method: 'POST',
@@ -576,31 +520,10 @@ class WppaDonationWidget extends HTMLElement {
 				return;
 			}
 
-			sessionStorage.setItem( storageKey, JSON.stringify( {
-				token:          data.token,
-				download_token: data.download_token,
-			} ) );
-			this._showFreeView( data.token, data.download_token );
+			this._showOriginalPage( 'free_view' );
 		} catch {
 			alert( 'Errore di rete. Riprova.' );
 		}
-	}
-
-	_showFreeView( viewToken, downloadToken ) {
-		const sr  = this.shadowRoot;
-		const img = sr.querySelector( '.state-d .unlocked-img' );
-		this._showUnlockedImage( img, `${ this.apiRoot }/download/${ viewToken }?t=fv` );
-
-		if ( downloadToken ) {
-			const btnDownload = sr.querySelector( '.state-d .btn-download' );
-			if ( btnDownload ) {
-				btnDownload.href = `${ this.apiRoot }/download/${ downloadToken }`;
-				this._setDownloadLabel( btnDownload );
-			}
-		}
-
-		this._goTo( 'D' );
-		this._dispatchUnlocked( 'free_view' );
 	}
 
 	/* ── Donazione ──────────────────────────────────────── */
@@ -744,45 +667,7 @@ class WppaDonationWidget extends HTMLElement {
 		msgEl.style.display = 'none';
 	}
 
-	/* ── Cookie + Auto-unlock (Slice 10) ────────────────── */
-
-	async _checkCookieOrAutoUnlock() {
-		const restored = await this._checkCookie();
-		if ( ! restored ) {
-			this._checkAutoUnlock();
-		}
-	}
-
-	async _checkCookie() {
-		const token = this._getCookie( `wppa_unlock_${ this.attachmentId }` );
-		if ( ! token ) return false;
-
-		try {
-			const res = await fetch( `${ this.apiRoot }/unlock/resume`, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					'X-WP-Nonce':   this.nonce,
-				},
-				body: JSON.stringify( {
-					attachment_id: this.attachmentId,
-					cookie_token:  token,
-				} ),
-			} );
-
-			if ( ! res.ok ) {
-				// Token scaduto o invalido: cancella il cookie.
-				this._deleteCookie( `wppa_unlock_${ this.attachmentId }` );
-				return false;
-			}
-
-			const data = await res.json();
-			this._showUnlocked( data.token, data.download_token );
-			return true;
-		} catch {
-			return false;
-		}
-	}
+	/* ── Auto-unlock dal link nell'email ───────────────── */
 
 	_checkAutoUnlock() {
 		const params = new URLSearchParams( window.location.search );
@@ -792,20 +677,6 @@ class WppaDonationWidget extends HTMLElement {
 			this.shadowRoot.querySelector( '#wppa-code-input' ).value = code;
 			this._validateCode();
 		}
-	}
-
-	_setCookie( name, value, maxAge ) {
-		document.cookie = `${ name }=${ encodeURIComponent( value ) }; max-age=${ maxAge }; path=/; SameSite=Strict`;
-	}
-
-	_getCookie( name ) {
-		const escaped = name.replace( /([.*+?^=!:${}()|[\]/\\])/g, '\\$1' );
-		const match   = document.cookie.match( new RegExp( '(?:^|; )' + escaped + '=([^;]*)' ) );
-		return match ? decodeURIComponent( match[1] ) : null;
-	}
-
-	_deleteCookie( name ) {
-		document.cookie = `${ name }=; max-age=0; path=/; SameSite=Strict`;
 	}
 
 	/* ── Helpers ────────────────────────────────────────── */

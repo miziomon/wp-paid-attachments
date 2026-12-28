@@ -111,7 +111,7 @@ final class AttachmentConfig {
 			custom_text: (string) ( $settings['default_custom_text'] ?? '' ),
 			custom_email_subject: $settings['default_email_subject'] ?? null,
 			custom_email_body: $settings['default_email_body'] ?? null,
-			allow_free_view: (bool) ( $settings['default_allow_free_view'] ?? true ),
+			allow_free_view: (bool) ( $settings['allow_free_view'] ?? true ),
 			created_at: null,
 			updated_at: null,
 		);

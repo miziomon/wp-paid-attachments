@@ -8,6 +8,27 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 > **Nota sulla cronologia delle versioni.**
 > I tag git pubblicati sono `v0.2.0` e `v0.3.0`. La release `v0.2.0` è la prima release pubblica del plugin e raccoglie tutte le iterazioni di sviluppo precedenti, documentate qui sotto come sub-entry `[0.2.0-dev.N]` (storiche, non corrispondono a tag git separati).
 
+## [0.9.0] — 2026-12-28
+
+### Added
+
+- Per i file non immagine il paywall mostra l'immagine in evidenza del contenuto padre, se c'è.
+
+### Changed
+
+- Dopo "Continua senza donare", il codice o la donazione si vede la pagina allegato del tema, come senza plugin (cookie di accesso di 24 ore).
+- "Dona" e "Continua senza donare" sono due pulsanti affiancati.
+- Con un solo importo suggerito la pillola non si vede: l'importo arriva già compilato su PayPal.
+- Con la visione gratuita attiva il link "Ho già un codice di sblocco" è nascosto (il link nell'email continua a funzionare).
+
+### Fixed
+
+- Il pulsante "Scarica" rispondeva 403 "Token non valido o scaduto": al link di download mancava `?t=dl`.
+- La verifica PDT non partiva mai: il paywall usciva prima del suo hook.
+- Le pagine protette non vanno più in cache: il nonce REST scaduto bloccava visione gratuita e donazione.
+- L'URL di ritorno da PayPal Donate dava 404 con i permalink senza query string.
+- L'impostazione globale della visione gratuita non veniva letta per gli allegati nuovi.
+
 ## [0.8.0] — 2026-11-10
 
 ### Changed

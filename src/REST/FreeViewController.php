@@ -108,6 +108,7 @@ final class FreeViewController extends RestController {
 
 		// Registra la free view nella tabella wppa_free_views.
 		$this->log_free_view( $attachment_id, $ip );
+		\PaidAttachments\Frontend\AttachmentPageRenderer::grant_access( $attachment_id );
 
 		// Genera token HMAC per view (TTL 5 min) e download (TTL 1h).
 		$session_id     = substr( md5( $ip . (string) $attachment_id . (string) time() ), 0, 16 );

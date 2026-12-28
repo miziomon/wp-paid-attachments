@@ -155,6 +155,8 @@ final class UnlockController extends RestController {
 			$download_token = Hmac::generate( $attachment_id, $master_session, Hmac::TYPE_DOWNLOAD, Hmac::TTL_DOWNLOAD );
 			$cookie_session = bin2hex( random_bytes( 8 ) );
 			$cookie_token   = Hmac::generate( $attachment_id, $cookie_session, Hmac::TYPE_COOKIE, Hmac::TTL_COOKIE );
+			\PaidAttachments\Frontend\AttachmentPageRenderer::grant_access( $attachment_id );
+
 			return $this->success(
 				array(
 					'token'          => $view_token,
@@ -217,6 +219,8 @@ final class UnlockController extends RestController {
 			$cookie_session = bin2hex( random_bytes( 8 ) );
 			$cookie_token   = Hmac::generate( $attachment_id, $cookie_session, Hmac::TYPE_COOKIE, Hmac::TTL_COOKIE );
 
+			\PaidAttachments\Frontend\AttachmentPageRenderer::grant_access( $attachment_id );
+
 			return $this->success(
 				array(
 					'token'          => $view_token,
@@ -256,6 +260,8 @@ final class UnlockController extends RestController {
 		$session_id     = $verified['session_id'];
 		$view_token     = Hmac::generate( $attachment_id, $session_id, Hmac::TYPE_VIEW, Hmac::TTL_VIEW );
 		$download_token = Hmac::generate( $attachment_id, $session_id, Hmac::TYPE_DOWNLOAD, Hmac::TTL_DOWNLOAD );
+
+		\PaidAttachments\Frontend\AttachmentPageRenderer::grant_access( $attachment_id );
 
 		return $this->success(
 			array(

@@ -71,7 +71,14 @@ final class PayPalDonateProvider implements PaymentProviderInterface {
 		$common = array(
 			'currency_code' => $currency,
 			'amount'        => (string) $amount,
-			'return'        => $return_url . '&wppa_payment=success&wppa_attachment=' . $attachment_id,
+			// add_query_arg mette ? o & secondo l'URL: con il solo & il donatore finiva su un 404.
+			'return'        => add_query_arg(
+				array(
+					'wppa_payment'    => 'success',
+					'wppa_attachment' => $attachment_id,
+				),
+				$return_url
+			),
 			'cancel_return' => $cancel_url,
 			'custom'        => (string) $attachment_id,
 		);

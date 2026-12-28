@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace PaidAttachments\Frontend;
 
+use PaidAttachments\Support\Hmac;
 use PaidAttachments\Database\AttachmentConfigRepository;
 use PaidAttachments\Domain\AttachmentConfig;
 
@@ -28,6 +29,12 @@ final class AttachmentPageRenderer {
 	const REDIRECT_META_KEY = '_wppa_redirect_mode';
 
 	/**
+	 * Prefisso del cookie di accesso: chi lo ha vede la pagina allegato del tema, senza paywall.
+	 * Il nome con l'ID permette anche a una regola del server di riconoscerlo.
+	 */
+	const ACCESS_COOKIE = 'wppa_access_';
+
+	/**
 	 * Repository configurazioni attachment.
 	 *
 	 * @var AttachmentConfigRepository
@@ -41,6 +48,44 @@ final class AttachmentPageRenderer {
 	 */
 	public function __construct( AttachmentConfigRepository $config_repo ) {
 		$this->config_repo = $config_repo;
+	}
+
+	/**
+	 * Concede l'accesso alla pagina originale dopo visione gratuita, codice o pagamento.
+	 *
+	 * @param int $attachment_id ID attachment.
+	 * @return void
+	 */
+	public static function grant_access( int $attachment_id ): void {
+		$token = Hmac::generate( $attachment_id, bin2hex( random_bytes( 8 ) ), Hmac::TYPE_COOKIE, Hmac::TTL_COOKIE );
+
+		// Lax e non Strict: deve arrivare anche a chi torna da PayPal o clicca il link nell'email.
+		setcookie(
+			self::ACCESS_COOKIE . $attachment_id,
+			$token,
+			array(
+				'expires'  => time() + Hmac::TTL_COOKIE,
+				'path'     => '/',
+				'secure'   => is_ssl(),
+				'httponly' => true,
+				'samesite' => 'Lax',
+			)
+		);
+		$_COOKIE[ self::ACCESS_COOKIE . $attachment_id ] = $token;
+	}
+
+	/**
+	 * True se il visitatore ha un cookie di accesso firmato e non scaduto.
+	 *
+	 * @param int $attachment_id ID attachment.
+	 * @return bool
+	 */
+	private function has_access( int $attachment_id ): bool {
+		$token = isset( $_COOKIE[ self::ACCESS_COOKIE . $attachment_id ] )
+			? sanitize_text_field( wp_unslash( (string) $_COOKIE[ self::ACCESS_COOKIE . $attachment_id ] ) )
+			: '';
+
+		return '' !== $token && null !== Hmac::verify( $token, $attachment_id, Hmac::TYPE_COOKIE );
 	}
 
 	/**
@@ -94,6 +139,25 @@ final class AttachmentPageRenderer {
 		$config = $this->config_repo->find_by_attachment_id( $post->ID );
 
 		if ( $config && $config->enabled ) {
+			// La stessa URL ha due versioni (paywall e pagina originale): nessuna delle due va in cache.
+			// La cache conterrebbe anche il nonce REST, che scade.
+			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+				define( 'DONOTCACHEPAGE', true );
+			}
+			do_action( 'litespeed_control_set_nocache', 'wp-paid-attachments: pagina protetta' );
+			nocache_headers();
+
+			// Ritorno da PayPal con la visione gratuita attiva: non c'è nulla da proteggere, si passa.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( $config->allow_free_view && 'success' === sanitize_key( (string) ( $_GET['wppa_payment'] ?? '' ) ) ) {
+				self::grant_access( $post->ID );
+			}
+
+			// Accesso concesso: la pagina allegato resta quella del tema, come senza plugin.
+			if ( $this->has_access( $post->ID ) ) {
+				return;
+			}
+
 			// Attachment PROTETTO: mostra il template paywall completo.
 			$this->render_protected_template( $post->ID, $config );
 			exit;
@@ -187,7 +251,7 @@ final class AttachmentPageRenderer {
 			return $content;
 		}
 
-		return $this->render_widget( $post->ID, $config );
+		return $this->has_access( $post->ID ) ? $content : $this->render_widget( $post->ID, $config );
 	}
 
 	/**
@@ -235,6 +299,11 @@ final class AttachmentPageRenderer {
 
 		$post = get_post();
 		if ( ! $post ) {
+			return $block_content;
+		}
+
+		// Con l'accesso concesso il tema mostra la sua pagina, immagine compresa.
+		if ( $this->has_access( $post->ID ) ) {
 			return $block_content;
 		}
 
@@ -326,6 +395,12 @@ final class AttachmentPageRenderer {
 		$mime_type = (string) get_post_mime_type( $attachment_id );
 		$file_name = basename( (string) get_attached_file( $attachment_id ) );
 
+		// Un PDF non ha anteprima: si usa l'immagine in evidenza del contenuto a cui è allegato.
+		$parent_id = (int) wp_get_post_parent_id( $attachment_id );
+		$cover_url = ( $parent_id && ! str_starts_with( $mime_type, 'image/' ) )
+			? (string) get_the_post_thumbnail_url( $parent_id, '1536x1536' )
+			: '';
+
 		return sprintf(
 			'<wppa-donation-widget
 				attachment-id="%d"
@@ -342,6 +417,7 @@ final class AttachmentPageRenderer {
 				nonce="%s"
 				mime-type="%s"
 				file-name="%s"
+				cover="%s"
 			></wppa-donation-widget>',
 			$attachment_id,
 			esc_attr( $thumbnail_url ),
@@ -356,7 +432,8 @@ final class AttachmentPageRenderer {
 			$api_root,
 			$nonce,
 			esc_attr( $mime_type ),
-			esc_attr( $file_name )
+			esc_attr( $file_name ),
+			esc_url( $cover_url )
 		);
 	}
 }

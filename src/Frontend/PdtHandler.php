@@ -84,7 +84,8 @@ final class PdtHandler {
 	 * @return void
 	 */
 	public function register(): void {
-		add_action( 'template_redirect', array( $this, 'maybe_handle_pdt' ) );
+		// Priorità 0: il renderer esce a priorità 1 sulle pagine protette e il PDT non partiva mai.
+		add_action( 'template_redirect', array( $this, 'maybe_handle_pdt' ), 0 );
 	}
 
 	/**
@@ -144,6 +145,7 @@ final class PdtHandler {
 		if ( null !== $existing && 'completed' === $existing->status ) {
 			// Pagamento già completato (IPN arrivato prima): redirige senza ri-emettere il codice.
 			// L'utente riceverà / ha già ricevuto l'email separatamente.
+			AttachmentPageRenderer::grant_access( $attachment_id );
 			$this->redirect_with_message( $attachment_id, true );
 			return;
 		}
@@ -182,6 +184,8 @@ final class PdtHandler {
 			// Email fallita: pagamento valido ma comunicazione rotta. Lascia il paywall.
 			return;
 		}
+
+		AttachmentPageRenderer::grant_access( $attachment_id );
 
 		// Step 7: redirige sull'attachment con il codice in `?wppa_unlock=` per auto-validare.
 		$redirect_url = add_query_arg(
