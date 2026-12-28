@@ -8,6 +8,16 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 > **Nota sulla cronologia delle versioni.**
 > I tag git pubblicati sono `v0.2.0` e `v0.3.0`. La release `v0.2.0` è la prima release pubblica del plugin e raccoglie tutte le iterazioni di sviluppo precedenti, documentate qui sotto come sub-entry `[0.2.0-dev.N]` (storiche, non corrispondono a tag git separati).
 
+## [0.9.1] - 2026-12-28
+
+### Modificato
+
+- Email al donatore: ringraziamento con il pulsante «Apri il file», senza il codice di sblocco in vista. Oggetto predefinito «Grazie per la tua donazione a {{site_name}}».
+
+### Corretto
+
+- Nel testo semplice il link conteneva `&#038;` al posto di `&`.
+
 ## [0.9.0] — 2026-12-28
 
 ### Added

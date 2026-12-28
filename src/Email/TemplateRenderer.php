@@ -61,7 +61,6 @@ final class TemplateRenderer {
 	 * @return string HTML email minimale.
 	 */
 	private function render_fallback( array $v ): string {
-		$code  = esc_html( (string) ( $v['unlock_code'] ?? '' ) );
 		$url   = esc_url( (string) ( $v['unlock_url'] ?? '' ) );
 		$title = esc_html( (string) ( $v['attachment_title'] ?? '' ) );
 		$site  = esc_html( (string) ( $v['site_name'] ?? get_bloginfo( 'name' ) ) );
@@ -69,11 +68,10 @@ final class TemplateRenderer {
 		return "
 <html>
 <body style='font-family:sans-serif;max-width:560px;margin:0 auto;padding:20px'>
-<h2>Il tuo codice di sblocco — $site</h2>
-<p>Grazie per la tua donazione! Il tuo codice per sbloccare <strong>$title</strong> è:</p>
-<p style='font-size:1.5rem;letter-spacing:.1em;font-weight:bold;text-align:center'>$code</p>
-<p><a href='$url'>Clicca qui per sbloccare direttamente l'immagine</a></p>
-<p style='color:#666;font-size:.85rem'>Il codice è valido per 30 giorni.</p>
+<h2>Grazie per la tua donazione</h2>
+<p>Il tuo contributo aiuta a tenere online <strong>$title</strong>.</p>
+<p><a href='$url'>Apri il file</a></p>
+<p style='color:#666;font-size:.85rem'>$site</p>
 </body>
 </html>";
 	}

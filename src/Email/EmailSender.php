@@ -99,7 +99,7 @@ final class EmailSender {
 		$subject  = $config->custom_email_subject
 			? $this->renderer->replace_placeholders( $config->custom_email_subject, $variables )
 			: $this->renderer->replace_placeholders(
-				empty( $settings['default_email_subject'] ) ? 'Il tuo codice di sblocco da {{site_name}}' : (string) $settings['default_email_subject'],
+				empty( $settings['default_email_subject'] ) ? 'Grazie per la tua donazione a {{site_name}}' : (string) $settings['default_email_subject'],
 				$variables
 			);
 
