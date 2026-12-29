@@ -401,6 +401,20 @@ final class AttachmentPageRenderer {
 			? (string) get_the_post_thumbnail_url( $parent_id, '1536x1536' )
 			: '';
 
+		// Testi dei pulsanti: un'impostazione vuota o assente dà il testo predefinito.
+		$label = static function ( string $key, string $fallback ) use ( $settings ): string {
+			$value = trim( (string) ( $settings[ $key ] ?? '' ) );
+			return '' !== $value ? $value : $fallback;
+		};
+
+		// Senza via gratuita la donazione è l'unico modo di sbloccare.
+		$donate_label = $config->allow_free_view
+			? $label( 'button_donate_label', __( 'Dona', 'wp-paid-attachments' ) )
+			: $label( 'button_donate_locked_label', __( 'Dona per sbloccare', 'wp-paid-attachments' ) );
+		$free_label   = 'application/pdf' === $mime_type
+			? $label( 'button_free_label_pdf', __( 'Continua e scarica', 'wp-paid-attachments' ) )
+			: $label( 'button_free_label', __( 'Continua senza donare', 'wp-paid-attachments' ) );
+
 		return sprintf(
 			'<wppa-donation-widget
 				attachment-id="%d"
@@ -418,6 +432,8 @@ final class AttachmentPageRenderer {
 				mime-type="%s"
 				file-name="%s"
 				cover="%s"
+				donate-label="%s"
+				free-label="%s"
 			></wppa-donation-widget>',
 			$attachment_id,
 			esc_attr( $thumbnail_url ),
@@ -433,7 +449,9 @@ final class AttachmentPageRenderer {
 			$nonce,
 			esc_attr( $mime_type ),
 			esc_attr( $file_name ),
-			esc_url( $cover_url )
+			esc_url( $cover_url ),
+			esc_attr( $donate_label ),
+			esc_attr( $free_label )
 		);
 	}
 }

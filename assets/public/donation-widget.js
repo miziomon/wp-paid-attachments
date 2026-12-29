@@ -279,6 +279,8 @@ class WppaDonationWidget extends HTMLElement {
 			'mime-type',
 			'file-name',
 			'cover',
+			'donate-label',
+			'free-label',
 		];
 	}
 
@@ -321,6 +323,9 @@ class WppaDonationWidget extends HTMLElement {
 	get nonce()              { return this.getAttribute( 'nonce' ) || ''; }
 	get fileName()           { return this.getAttribute( 'file-name' ) || ''; }
 	get cover()              { return this.getAttribute( 'cover' ) || ''; }
+	// I fallback servono al markup vecchio in cache, senza i due attributi.
+	get donateLabel()        { return this.getAttribute( 'donate-label' ) || ( this.allowFreeView ? 'Dona' : 'Dona per sbloccare' ); }
+	get freeLabel()          { return this.getAttribute( 'free-label' ) || 'Continua senza donare'; }
 	// Senza attributo (markup vecchio in cache) si assume un'immagine, come prima.
 	get isImage()            {
 		const mime = this.getAttribute( 'mime-type' ) || '';
@@ -382,7 +387,8 @@ class WppaDonationWidget extends HTMLElement {
 		// Lo stato B resta, perché il link nell'email di donazione passa da lì.
 		sr.querySelector( '.btn-free' ).style.display = this.allowFreeView ? '' : 'none';
 		sr.querySelector( '.state-a .link-unlock' ).style.display = this.allowFreeView ? 'none' : '';
-		btnDonate.textContent = this.allowFreeView ? 'Dona' : 'Dona per sbloccare';
+		btnDonate.textContent = this.donateLabel;
+		sr.querySelector( '.btn-free' ).textContent = this.freeLabel;
 	}
 
 	/* ── Selezione importo ─────────────────────────────── */

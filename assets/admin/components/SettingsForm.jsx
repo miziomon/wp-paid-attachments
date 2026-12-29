@@ -35,6 +35,14 @@ const PAYPAL_ACCOUNT_TYPE_OPTIONS = [
 	{ label: 'Personale (pagamento standard PayPal + IPN/PDT)', value: 'personal' },
 ];
 
+// Testi dei pulsanti del paywall; `fallback` è il predefinito applicato da AttachmentPageRenderer.
+const BUTTON_LABEL_FIELDS = [
+	{ key: 'button_donate_label', label: 'Pulsante donazione', fallback: 'Dona' },
+	{ key: 'button_donate_locked_label', label: 'Pulsante donazione (senza visione gratuita)', fallback: 'Dona per sbloccare' },
+	{ key: 'button_free_label', label: 'Pulsante gratuito', fallback: 'Continua senza donare' },
+	{ key: 'button_free_label_pdf', label: 'Pulsante gratuito (file PDF)', fallback: 'Continua e scarica' },
+];
+
 /**
  * Sezioni delle impostazioni globali, ognuna in una card.
  *
@@ -434,6 +442,23 @@ export default function SettingsForm( { form, set, sections, onSave, isSaving } 
 							help="Testo aggiuntivo nell'email sopra il codice. HTML supportato."
 							className="wppa-settings-form__wide"
 						/>
+						<hr className="wppa-settings-sep" />
+						<p className="wppa-settings-section-title">
+							<strong>{ 'Testi dei pulsanti' }</strong>
+						</p>
+						<p className="description" style={ { marginBottom: '1rem' } }>
+							{ 'Lascia vuoto un campo per usare il testo predefinito, indicato nel campo stesso.' }
+						</p>
+						{ BUTTON_LABEL_FIELDS.map( ( { key, label, fallback } ) => (
+							<TextControl
+								key={ key }
+								label={ label }
+								value={ form[ key ] || '' }
+								placeholder={ fallback }
+								onChange={ ( v ) => set( key, v ) }
+								className="wppa-settings-form__wide"
+							/>
+						) ) }
 					</Section>
 				) }
 

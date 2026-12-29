@@ -8,6 +8,16 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 > **Nota sulla cronologia delle versioni.**
 > I tag git pubblicati sono `v0.2.0` e `v0.3.0`. La release `v0.2.0` è la prima release pubblica del plugin e raccoglie tutte le iterazioni di sviluppo precedenti, documentate qui sotto come sub-entry `[0.2.0-dev.N]` (storiche, non corrispondono a tag git separati).
 
+## [0.11.0] - 2026-12-29
+
+### Aggiunto
+
+- Testi dei pulsanti del paywall modificabili da «Paywall ed email».
+
+### Modificato
+
+- Per i PDF il pulsante gratuito dice «Continua e scarica» invece di «Continua senza donare».
+
 ## [0.10.0] - 2026-12-29
 
 ### Aggiunto

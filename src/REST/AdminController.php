@@ -124,6 +124,10 @@ final class AdminController extends RestController {
 			'default_paywall_text'       => '',
 			'default_email_subject'      => '',
 			'default_email_message'      => '',
+			'button_donate_label'        => '',
+			'button_donate_locked_label' => '',
+			'button_free_label'          => '',
+			'button_free_label_pdf'      => '',
 			'delete_data_on_uninstall'   => false,
 			'master_unlock_code'         => '',
 		);
@@ -176,6 +180,10 @@ final class AdminController extends RestController {
 			'default_paywall_text'       => wp_kses_post( $settings['default_paywall_text'] ?? '' ),
 			'default_email_subject'      => sanitize_text_field( $settings['default_email_subject'] ?? '' ),
 			'default_email_message'      => wp_kses_post( $settings['default_email_message'] ?? '' ),
+			'button_donate_label'        => sanitize_text_field( $settings['button_donate_label'] ?? '' ),
+			'button_donate_locked_label' => sanitize_text_field( $settings['button_donate_locked_label'] ?? '' ),
+			'button_free_label'          => sanitize_text_field( $settings['button_free_label'] ?? '' ),
+			'button_free_label_pdf'      => sanitize_text_field( $settings['button_free_label_pdf'] ?? '' ),
 			'delete_data_on_uninstall'   => (bool) ( $settings['delete_data_on_uninstall'] ?? false ),
 			'master_unlock_code'         => sanitize_text_field( $settings['master_unlock_code'] ?? '' ),
 		);
@@ -229,6 +237,10 @@ final class AdminController extends RestController {
 			'default_paywall_text'       => array( 'type' => 'string' ),
 			'default_email_subject'      => array( 'type' => 'string' ),
 			'default_email_message'      => array( 'type' => 'string' ),
+			'button_donate_label'        => array( 'type' => 'string' ),
+			'button_donate_locked_label' => array( 'type' => 'string' ),
+			'button_free_label'          => array( 'type' => 'string' ),
+			'button_free_label_pdf'      => array( 'type' => 'string' ),
 			'delete_data_on_uninstall'   => array( 'type' => 'boolean' ),
 			'master_unlock_code'         => array( 'type' => 'string' ),
 		);
