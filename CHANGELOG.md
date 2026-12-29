@@ -8,6 +8,18 @@ e questo progetto aderisce al [Semantic Versioning](https://semver.org/spec/v2.0
 > **Nota sulla cronologia delle versioni.**
 > I tag git pubblicati sono `v0.2.0` e `v0.3.0`. La release `v0.2.0` è la prima release pubblica del plugin e raccoglie tutte le iterazioni di sviluppo precedenti, documentate qui sotto come sub-entry `[0.2.0-dev.N]` (storiche, non corrispondono a tag git separati).
 
+## [0.10.0] - 2026-12-29
+
+### Aggiunto
+
+- Lista attachment: ordinamento per Views, Donazioni e Free views, sull'intero elenco.
+
+### Modificato
+
+- Filtri in un riquadro separato dalla tabella.
+- «Solo protetti» è un badge accanto alla ricerca al posto della select; rimossa la voce «Solo non protetti».
+
+
 ## [0.9.1] - 2026-12-28
 
 ### Modificato

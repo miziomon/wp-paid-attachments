@@ -126,6 +126,42 @@ final class StatsRepository {
 	}
 
 	/**
+	 * Ordina una WP_Query di attachment per views, donazioni o free views.
+	 *
+	 * Usa gli stessi conteggi di get_per_attachment_stats(). Gli attachment non protetti,
+	 * che in tabella non hanno numeri, restano in fondo in entrambe le direzioni.
+	 *
+	 * @param array<string, string> $clauses Clausole SQL dal filtro `posts_clauses`.
+	 * @param string                $metric  'views', 'donations' o 'free_views'.
+	 * @param string                $order   'asc' o 'desc'.
+	 * @return array<string, string>
+	 */
+	public function add_stats_order( array $clauses, string $metric, string $order ): array {
+		$cfg   = $this->db->prefix . 'wppa_attachment_config';
+		$pt    = $this->db->prefix . 'wppa_payments';
+		$fv    = $this->db->prefix . 'wppa_free_views';
+		$posts = $this->db->posts;
+
+		$donations  = 'COALESCE( wppa_d.total, 0 )';
+		$free_views = 'COALESCE( wppa_f.total, 0 )';
+		$value      = match ( $metric ) {
+			'donations'  => $donations,
+			'free_views' => $free_views,
+			default      => "( {$donations} + {$free_views} )",
+		};
+		$direction = 'asc' === $order ? 'ASC' : 'DESC';
+
+		$clauses['join'] .= " LEFT JOIN `{$cfg}` wppa_c ON wppa_c.attachment_id = {$posts}.ID AND wppa_c.enabled = 1
+			LEFT JOIN ( SELECT attachment_id, COUNT(*) AS total FROM `{$pt}` WHERE status = 'completed' GROUP BY attachment_id ) wppa_d ON wppa_d.attachment_id = {$posts}.ID
+			LEFT JOIN ( SELECT attachment_id, COUNT(*) AS total FROM `{$fv}` GROUP BY attachment_id ) wppa_f ON wppa_f.attachment_id = {$posts}.ID";
+
+		// L'ID in coda rende stabile la paginazione a parità di valori; per i non protetti decide la data.
+		$clauses['orderby'] = "( wppa_c.id IS NULL ) ASC, IF( wppa_c.id IS NULL, 0, {$value} ) {$direction}, {$posts}.post_date DESC, {$posts}.ID DESC";
+
+		return $clauses;
+	}
+
+	/**
 	 * Invalida la cache per tutti gli intervalli standard.
 	 *
 	 * @return void

@@ -8,18 +8,22 @@ import apiFetch from '@wordpress/api-fetch';
 import AttachmentRow from '../components/AttachmentRow';
 import AttachmentEditor from '../components/AttachmentEditor';
 
-const FILTER_OPTIONS = [
-	{ label: 'Tutti', value: 'all' },
-	{ label: 'Solo protetti', value: 'protected' },
-	{ label: 'Solo non protetti', value: 'unprotected' },
+// Colonne numeriche ordinabili: `key` è il valore di `orderby` dell'endpoint.
+const STAT_COLUMNS = [
+	{ key: 'views', label: 'Views' },
+	{ key: 'donations', label: 'Donazioni' },
+	{ key: 'free_views', label: 'Free views' },
 ];
+
+const DEFAULT_SORT = { orderby: 'date', order: 'desc' };
 
 export default function AttachmentsPage() {
 	const [ items, setItems ]             = useState( [] );
 	const [ isLoading, setIsLoading ]     = useState( true );
 	const [ notice, setNotice ]           = useState( null );
 	const [ search, setSearch ]           = useState( '' );
-	const [ filter, setFilter ]           = useState( 'all' );
+	const [ onlyProtected, setOnlyProtected ] = useState( false );
+	const [ sort, setSort ]               = useState( DEFAULT_SORT );
 	const [ page, setPage ]               = useState( 1 );
 	const [ totalPages, setTotalPages ]   = useState( 1 );
 	const [ editing, setEditing ]         = useState( null );
@@ -37,7 +41,7 @@ export default function AttachmentsPage() {
 	const load = useCallback( () => {
 		setIsLoading( true );
 		apiFetch( {
-			path: `/wppa/v1/admin/attachments?per_page=20&page=${ page }&search=${ encodeURIComponent( search ) }&filter=${ filter }&month=${ month }&mime=${ encodeURIComponent( mime ) }`,
+			path: `/wppa/v1/admin/attachments?per_page=20&page=${ page }&search=${ encodeURIComponent( search ) }&filter=${ onlyProtected ? 'protected' : 'all' }&month=${ month }&mime=${ encodeURIComponent( mime ) }&orderby=${ sort.orderby }&order=${ sort.order }`,
 			parse: false,
 		} )
 			.then( async ( response ) => {
@@ -49,12 +53,22 @@ export default function AttachmentsPage() {
 				setNotice( { type: 'error', message: 'Errore nel caricamento degli attachment.' } )
 			)
 			.finally( () => setIsLoading( false ) );
-	}, [ page, search, filter, month, mime ] );
+	}, [ page, search, onlyProtected, month, mime, sort ] );
 
 	useEffect( () => {
 		const timer = setTimeout( load, search ? 400 : 0 );
 		return () => clearTimeout( timer );
 	}, [ load, search ] );
+
+	// Primo clic decrescente, secondo crescente, terzo di nuovo per data di caricamento.
+	function toggleSort( key ) {
+		if ( sort.orderby !== key ) {
+			setSort( { orderby: key, order: 'desc' } );
+		} else {
+			setSort( 'desc' === sort.order ? { orderby: key, order: 'asc' } : DEFAULT_SORT );
+		}
+		setPage( 1 );
+	}
 
 	function handleSaved( updatedConfig ) {
 		setItems( ( prev ) =>
@@ -80,50 +94,81 @@ export default function AttachmentsPage() {
 				</Notice>
 			) }
 
-			<Flex className="wppa-attachments-page__toolbar" align="center">
-				<FlexItem>
+			<div className="wppa-attachments-page__toolbar">
+				<div className="wppa-attachments-page__search">
 					<SearchControl
+						__nextHasNoMarginBottom
 						value={ search }
 						onChange={ ( v ) => { setSearch( v ); setPage( 1 ); } }
 						placeholder="Cerca per nome file…"
 					/>
-				</FlexItem>
-				<FlexItem>
+				</div>
+				<button
+					type="button"
+					className="wppa-attachments-page__badge"
+					aria-pressed={ onlyProtected }
+					onClick={ () => { setOnlyProtected( ! onlyProtected ); setPage( 1 ); } }
+				>
+					<span className="dashicons dashicons-lock" aria-hidden="true" />
+					{ 'Solo protetti' }
+				</button>
+				<div className="wppa-attachments-page__selects">
 					<SelectControl
-						value={ filter }
-						options={ FILTER_OPTIONS }
-						onChange={ ( v ) => { setFilter( v ); setPage( 1 ); } }
-					/>
-				</FlexItem>
-				<FlexItem>
-					<SelectControl
+						__nextHasNoMarginBottom
+						__next40pxDefaultSize
+						aria-label="Filtra per data"
 						value={ month }
 						options={ [ { label: 'Tutte le date', value: '' }, ...filterOptions.months ] }
 						onChange={ ( v ) => { setMonth( v ); setPage( 1 ); } }
 					/>
-				</FlexItem>
-				<FlexItem>
 					<SelectControl
+						__nextHasNoMarginBottom
+						__next40pxDefaultSize
+						aria-label="Filtra per tipo di file"
 						value={ mime }
 						options={ [ { label: 'Tutti i tipi', value: '' }, ...filterOptions.types ] }
 						onChange={ ( v ) => { setMime( v ); setPage( 1 ); } }
 					/>
-				</FlexItem>
-			</Flex>
+				</div>
+			</div>
 
-			{ isLoading ? (
+			{ /* Con righe già a video la tabella resta: il clic su una colonna non perde il focus. */ }
+			{ isLoading && items.length === 0 ? (
 				<Spinner />
 			) : items.length === 0 ? (
 				<p>{ 'Nessun attachment trovato.' }</p>
 			) : (
-				<table className="wp-list-table widefat fixed striped">
+				<table
+					className={ 'wp-list-table widefat fixed striped' + ( isLoading ? ' is-loading' : '' ) }
+					aria-busy={ isLoading }
+				>
 					<thead>
 						<tr>
 							<th>{ 'Anteprima' }</th>
 							<th>{ 'Nome file' }</th>
-							<th style={ { textAlign: 'center' } }>{ 'Views' }</th>
-							<th style={ { textAlign: 'center' } }>{ 'Donazioni' }</th>
-							<th style={ { textAlign: 'center' } }>{ 'Free views' }</th>
+							{ STAT_COLUMNS.map( ( { key, label } ) => {
+								const isSorted = sort.orderby === key;
+								const isAsc = isSorted && 'asc' === sort.order;
+								let ariaSort = 'none';
+								if ( isSorted ) {
+									ariaSort = isAsc ? 'ascending' : 'descending';
+								}
+								return (
+									<th key={ key } style={ { textAlign: 'center' } } aria-sort={ ariaSort }>
+										<button
+											type="button"
+											className={ 'wppa-sort-button' + ( isSorted ? ' is-sorted' : '' ) }
+											onClick={ () => toggleSort( key ) }
+										>
+											{ label }
+											<span
+												className={ `dashicons dashicons-arrow-${ isAsc ? 'up' : 'down' }` }
+												aria-hidden="true"
+											/>
+										</button>
+									</th>
+								);
+							} ) }
 						</tr>
 					</thead>
 					<tbody>

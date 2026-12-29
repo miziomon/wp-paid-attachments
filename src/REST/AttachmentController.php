@@ -99,6 +99,16 @@ final class AttachmentController extends RestController {
 						'default' => '',
 						'pattern' => '^(\d{6})?$',
 					),
+					'orderby'  => array(
+						'type'    => 'string',
+						'default' => 'date',
+						'enum'    => array( 'date', 'views', 'donations', 'free_views' ),
+					),
+					'order'    => array(
+						'type'    => 'string',
+						'default' => 'desc',
+						'enum'    => array( 'asc', 'desc' ),
+					),
 				),
 			)
 		);
@@ -162,6 +172,8 @@ final class AttachmentController extends RestController {
 		$filter   = (string) $request->get_param( 'filter' );
 		$mime     = (string) $request->get_param( 'mime' );
 		$month    = (string) $request->get_param( 'month' );
+		$orderby  = (string) $request->get_param( 'orderby' );
+		$order    = (string) $request->get_param( 'order' );
 
 		// Recupera gli ID protetti una volta sola quando serve il filtro.
 		if ( 'protected' === $filter || 'unprotected' === $filter ) {
@@ -182,7 +194,7 @@ final class AttachmentController extends RestController {
 			'posts_per_page' => $per_page,
 			'paged'          => $page,
 			'orderby'        => 'date',
-			'order'          => 'DESC',
+			'order'          => strtoupper( $order ),
 		);
 
 		if ( ! empty( $search ) ) {
@@ -203,7 +215,19 @@ final class AttachmentController extends RestController {
 			$query_args['post__not_in'] = $protected_ids;
 		}
 
-		$query = new \WP_Query( $query_args );
+		if ( 'date' === $orderby ) {
+			$query = new \WP_Query( $query_args );
+		} else {
+			// Donazioni e visite non invalidano la cache delle query di WordPress: con un object cache
+			// persistente l'ordine resterebbe vecchio.
+			$query_args['cache_results'] = false;
+
+			$sort_by_stats = fn ( array $clauses ): array => $this->stats_repo->add_stats_order( $clauses, $orderby, $order );
+			add_filter( 'posts_clauses', $sort_by_stats );
+			$query         = new \WP_Query( $query_args );
+			remove_filter( 'posts_clauses', $sort_by_stats );
+		}
+
 		$items = array();
 
 		foreach ( $query->posts as $post ) {

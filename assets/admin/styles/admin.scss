@@ -243,6 +243,109 @@
 
 // ─── Tabella attachment ───────────────────────────────────────────────────────
 
+// Colonna ordinabile: la freccia è piena solo su quella attiva.
+.wppa-sort-button {
+	display: inline-flex;
+	align-items: center;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+
+	.dashicons {
+		opacity: 0.35;
+	}
+
+	&:hover,
+	&.is-sorted {
+		color: var(--wppa-color-primary);
+	}
+
+	&:hover .dashicons,
+	&.is-sorted .dashicons {
+		opacity: 1;
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--wppa-color-primary);
+		outline-offset: 2px;
+	}
+}
+
+.wppa-attachments-page {
+
+	&__toolbar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 12px;
+		margin-bottom: 24px;
+		padding: 16px;
+		border: 1px solid #dcdcde;
+		border-radius: 8px;
+		background: #fff;
+	}
+
+	&__search {
+		flex: 1 1 220px;
+		max-width: 320px;
+	}
+
+	&__selects {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px;
+		margin-left: auto;
+	}
+
+	// Badge cliccabile: filtra i soli attachment protetti.
+	&__badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding: 6px 14px 6px 10px;
+		border: 1px solid var(--wppa-color-border);
+		border-radius: 999px;
+		background: #fff;
+		color: var(--wppa-color-text);
+		font-size: 13px;
+		line-height: 1.4;
+		cursor: pointer;
+
+		.dashicons {
+			width: 16px;
+			height: 16px;
+			color: var(--wppa-color-text-muted);
+			font-size: 16px;
+		}
+
+		&:hover {
+			border-color: var(--wppa-color-primary);
+		}
+
+		&[aria-pressed="true"] {
+			border-color: var(--wppa-color-primary);
+			background: var(--wppa-color-primary);
+			color: #fff;
+
+			.dashicons {
+				color: inherit;
+			}
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--wppa-color-primary);
+			outline-offset: 2px;
+		}
+	}
+
+	.is-loading tbody {
+		opacity: 0.5;
+	}
+}
+
 .wppa-attachment-row {
 
 	// Icona lucchetto affianco al nome file.
